@@ -158,8 +158,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Brand Header */}
       <div className="h-16 flex items-center justify-between px-4 border-b border-slate-800">
         <div className="flex items-center gap-3 overflow-hidden">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-purple-600 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-purple-900/30 shrink-0">
-            <Store className="w-5 h-5" />
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-purple-600 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-purple-900/30 shrink-0 overflow-hidden">
+            {settings?.logoUrl?.startsWith('data:image/') ? (
+              <img
+                src={settings.logoUrl}
+                alt={settings?.storeName || 'Store Logo'}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <Store className="w-5 h-5" />
+            )}
           </div>
           {!collapsed && (
             <div className="flex flex-col truncate">

@@ -1,37 +1,166 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
-  Settings,
   Save,
   Download,
   Upload,
   Building,
   Coins,
   FileText,
-  ShieldAlert,
   RefreshCw,
-  CheckCircle2,
   AlertTriangle,
+  Camera,
+  UserCheck,
 } from 'lucide-react';
 import { api } from '../services/api.js';
 import { useStore } from '../context/StoreContext.js';
 import { useAuth } from '../context/AuthContext.js';
 import { StoreSettings } from '../types/index.js';
 
-export const SettingsPage: React.FC = () => {
-  const { settings, refreshSettings, showToast } = useStore();
-  const { isSuperAdmin } = useAuth();
+const DEFAULT_ADMIN_AVATAR =
+  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&q=80';
+const DEFAULT_STORE_LOGO =
+  'https://images.unsplash.com/photo-1542838132-92c53300491e?w=150&q=80';
 
-  const [formData, setFormData] = useState<StoreSettings>(settings || {} as StoreSettings);
+const readAndCompressProfileImage = (file: File, maxSize = 600, quality = 0.84): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Failed to read image file'));
+    reader.onload = ev => {
+      const dataUrl = ev.target?.result;
+      if (typeof dataUrl !== 'string') {
+        reject(new Error('Invalid image data'));
+        return;
+      }
+      if (file.type === 'image/svg+xml' || file.size <= 100 * 1024) {
+        resolve(dataUrl);
+        return;
+      }
+      const img = new window.Image();
+      img.onerror = () => resolve(dataUrl);
+      img.onload = () => {
+        try {
+          let { width, height } = img;
+          if (width > maxSize || height > maxSize) {
+            if (width >= height) {
+              height = Math.round((height * maxSize) / width);
+              width = maxSize;
+            } else {
+              width = Math.round((width * maxSize) / height);
+              height = maxSize;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(dataUrl);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          const outputType = file.type === 'image/png' ? 'image/webp' : 'image/jpeg';
+          const compressed = canvas.toDataURL(outputType, quality);
+          resolve(compressed.length < dataUrl.length ? compressed : dataUrl);
+        } catch {
+          resolve(dataUrl);
+        }
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+};
+
+export const SettingsPage: React.FC = () => {
+  const { settings, refreshSettings, showToast, language } = useStore();
+  const { user, updateProfile, isSuperAdmin } = useAuth();
+
+  const [formData, setFormData] = useState<StoreSettings>(settings || ({} as StoreSettings));
   const [saving, setSaving] = useState(false);
+  const [uploadingAdminPic, setUploadingAdminPic] = useState(false);
+  const [uploadingStorePic, setUploadingStorePic] = useState(false);
   const [restoreModalOpen, setRestoreModalOpen] = useState(false);
   const [restoreJson, setRestoreJson] = useState('');
   const [restoring, setRestoring] = useState(false);
+
+  const adminFileInputRef = useRef<HTMLInputElement>(null);
+  const storeFileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (settings) {
       setFormData(settings);
     }
   }, [settings]);
+
+  const handleAdminPictureUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      showToast('Please select a valid image file', 'error');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      showToast('Image size must be less than 10MB', 'error');
+      return;
+    }
+
+    setUploadingAdminPic(true);
+    try {
+      const compressedDataUrl = await readAndCompressProfileImage(file);
+      await updateProfile({ avatar: compressedDataUrl });
+      showToast(
+        language === 'km'
+          ? 'រូបភាពគណនី Admin ត្រូវបានផ្លាស់ប្តូរដោយជោគជ័យ!'
+          : 'Admin profile picture updated successfully!',
+        'success'
+      );
+    } catch (err: any) {
+      showToast(err.message || 'Failed to upload admin profile picture', 'error');
+    } finally {
+      setUploadingAdminPic(false);
+    }
+  };
+
+  const handleStorePictureUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      showToast('Please select a valid image file', 'error');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      showToast('Image size must be less than 10MB', 'error');
+      return;
+    }
+
+    setUploadingStorePic(true);
+    try {
+      const compressedDataUrl = await readAndCompressProfileImage(file);
+      const updated = {
+        ...formData,
+        logoUrl: compressedDataUrl,
+        khrExchangeRate: Number(formData.khrExchangeRate) || 4100,
+        taxPercentage: Number(formData.taxPercentage) || 10,
+      };
+      setFormData(updated);
+      await api.updateSettings(updated);
+      await refreshSettings();
+      showToast(
+        language === 'km'
+          ? 'រូបភាពហាងត្រូវបានផ្លាស់ប្តូរដោយជោគជ័យ!'
+          : 'Store profile picture updated successfully!',
+        'success'
+      );
+    } catch (err: any) {
+      showToast(err.message || 'Failed to upload store picture', 'error');
+    } finally {
+      setUploadingStorePic(false);
+    }
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -125,12 +254,107 @@ export const SettingsPage: React.FC = () => {
 
       <form onSubmit={handleSave} className="space-y-6">
         {/* Section 1: Store Profile & Identity */}
-        <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+        <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-5">
           <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
             <Building className="w-5 h-5 text-purple-600" />
             <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">
               Store Profile & Contact Identity
             </h3>
+          </div>
+
+          {/* Profile Picture & Store Logo Upload Strip */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+            {/* Admin Profile Picture */}
+            <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="relative shrink-0">
+                  <img
+                    src={user?.avatar || DEFAULT_ADMIN_AVATAR}
+                    alt={user?.name || 'Admin'}
+                    className="w-14 h-14 rounded-2xl object-cover border-2 border-purple-500/40 shadow-xs"
+                  />
+                  <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-purple-600 text-white flex items-center justify-center shadow-xs">
+                    <UserCheck className="w-3 h-3" />
+                  </span>
+                </div>
+                <div className="min-w-0">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400 block">
+                    {language === 'km' ? 'រូបភាពគណនី Admin' : 'Admin Profile Picture'}
+                  </span>
+                  <span className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate block">
+                    {user?.name || 'Administrator'}
+                  </span>
+                  <span className="text-[11px] text-slate-400 truncate block">{user?.role}</span>
+                </div>
+              </div>
+
+              <input
+                ref={adminFileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleAdminPictureUpload}
+                className="hidden"
+              />
+              <button
+                type="button"
+                disabled={uploadingAdminPic}
+                onClick={() => adminFileInputRef.current?.click()}
+                className="px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-sm transition-colors shrink-0 disabled:opacity-60"
+              >
+                {uploadingAdminPic ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Upload className="w-3.5 h-3.5" />
+                )}
+                <span>{language === 'km' ? 'ផ្ទុកឡើងរូបភាព' : 'Upload Picture'}</span>
+              </button>
+            </div>
+
+            {/* Store Logo / Profile Picture */}
+            <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="relative shrink-0">
+                  <img
+                    src={formData.logoUrl || DEFAULT_STORE_LOGO}
+                    alt={formData.storeName || 'Store Logo'}
+                    className="w-14 h-14 rounded-2xl object-cover border-2 border-slate-300 dark:border-slate-600 shadow-xs"
+                  />
+                  <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-slate-800 text-white flex items-center justify-center shadow-xs">
+                    <Camera className="w-3 h-3" />
+                  </span>
+                </div>
+                <div className="min-w-0">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+                    {language === 'km' ? 'រូបភាពហាង (Store Logo)' : 'Store Logo Picture'}
+                  </span>
+                  <span className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate block">
+                    {formData.storeName || 'ហុងលី លក់សម្ភារៈបុណ្យ'}
+                  </span>
+                  <span className="text-[11px] text-slate-400 truncate block">Sidebar & Receipts</span>
+                </div>
+              </div>
+
+              <input
+                ref={storeFileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleStorePictureUpload}
+                className="hidden"
+              />
+              <button
+                type="button"
+                disabled={uploadingStorePic}
+                onClick={() => storeFileInputRef.current?.click()}
+                className="px-3 py-2 bg-white dark:bg-slate-900 border border-purple-200 dark:border-purple-800 hover:bg-purple-50 dark:hover:bg-purple-950/40 text-purple-700 dark:text-purple-300 text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-2xs transition-colors shrink-0 disabled:opacity-60"
+              >
+                {uploadingStorePic ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Upload className="w-3.5 h-3.5" />
+                )}
+                <span>{language === 'km' ? 'ផ្ទុកឡើងរូបភាពហាង' : 'Upload Store Logo'}</span>
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
