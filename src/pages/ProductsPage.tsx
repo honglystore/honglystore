@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Plus,
   Search,
@@ -16,15 +16,70 @@ import {
   Barcode,
   Layers,
   Sparkles,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { api } from '../services/api.js';
 import { useStore } from '../context/StoreContext.js';
 import { useAuth } from '../context/AuthContext.js';
 import { Product, Category } from '../types/index.js';
 
+const readAndCompressProductImage = (file: File, maxSize = 800, quality = 0.82): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Failed to read image file'));
+    reader.onload = ev => {
+      const dataUrl = ev.target?.result;
+      if (typeof dataUrl !== 'string') {
+        reject(new Error('Invalid image data'));
+        return;
+      }
+
+      if (file.type === 'image/svg+xml' || file.size <= 120 * 1024) {
+        resolve(dataUrl);
+        return;
+      }
+
+      const img = new window.Image();
+      img.onerror = () => resolve(dataUrl);
+      img.onload = () => {
+        try {
+          let { width, height } = img;
+          if (width > maxSize || height > maxSize) {
+            if (width >= height) {
+              height = Math.round((height * maxSize) / width);
+              width = maxSize;
+            } else {
+              width = Math.round((width * maxSize) / height);
+              height = maxSize;
+            }
+          }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(dataUrl);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          const outputType = file.type === 'image/png' ? 'image/webp' : 'image/jpeg';
+          const compressed = canvas.toDataURL(outputType, quality);
+          resolve(compressed.length < dataUrl.length ? compressed : dataUrl);
+        } catch {
+          resolve(dataUrl);
+        }
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+};
+
 export const ProductsPage: React.FC = () => {
-  const { formatPrice, currency, showToast, triggerGlobalRefresh, t } = useStore();
+  const { formatPrice, currency, showToast, triggerGlobalRefresh, t, language } = useStore();
   const { hasPermission } = useAuth();
+  const productFileInputRef = useRef<HTMLInputElement>(null);
 
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -114,26 +169,61 @@ export const ProductsPage: React.FC = () => {
       barcode: p.barcode,
       categoryId: p.categoryId,
       brand: p.brand,
-      purchasePrice: p.purchasePrice.toString(),
-      sellingPrice: p.sellingPrice.toString(),
-      stockQuantity: p.stockQuantity.toString(),
-      minStockAlert: p.minStockAlert.toString(),
-      description: p.description,
+      purchasePrice: (Number(p.purchasePrice) || 0).toString(),
+      sellingPrice: (Number(p.sellingPrice) || 0).toString(),
+      stockQuantity: (Number(p.stockQuantity) || 0).toString(),
+      minStockAlert: (Number(p.minStockAlert) || 5).toString(),
+      description: p.description || '',
       expirationDate: p.expirationDate || '',
       imageUrl: p.imageUrl || '',
     });
     setProductModalOpen(true);
   };
 
+  const handleProductImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      showToast('Please select a valid image file', 'error');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      showToast('Image size must be less than 10MB', 'error');
+      return;
+    }
+
+    try {
+      const compressedDataUrl = await readAndCompressProductImage(file);
+      setFormData(prev => ({ ...prev, imageUrl: compressedDataUrl }));
+      showToast(
+        language === 'km'
+          ? 'បានជ្រើសរើសរូបភាពទំនិញរួចរាល់! ចុច Save Changes ដើម្បីរក្សាទុក។'
+          : 'Picture uploaded! Click Save Changes to apply.',
+        'info'
+      );
+    } catch (err: any) {
+      showToast(err.message || 'Failed to process image', 'error');
+    }
+  };
+
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     try {
+      const payload = {
+        ...formData,
+        purchasePrice: Number(formData.purchasePrice) || 0,
+        sellingPrice: Number(formData.sellingPrice) || 0,
+        stockQuantity: Number(formData.stockQuantity) || 0,
+        minStockAlert: Number(formData.minStockAlert) || 5,
+      };
       if (editingProduct) {
-        await api.updateProduct(editingProduct.id, formData);
+        await api.updateProduct(editingProduct.id, payload);
         showToast(`Product "${formData.name}" updated successfully`, 'success');
       } else {
-        await api.createProduct(formData);
+        await api.createProduct(payload);
         showToast(`Product "${formData.name}" added to catalog`, 'success');
       }
       setProductModalOpen(false);
@@ -351,8 +441,10 @@ export const ProductsPage: React.FC = () => {
                 </tr>
               ) : (
                 products.map(prod => {
-                  const margin = prod.sellingPrice - prod.purchasePrice;
-                  const marginPct = prod.sellingPrice > 0 ? (margin / prod.sellingPrice) * 100 : 0;
+                  const purchasePrice = Number(prod.purchasePrice) || 0;
+                  const sellingPrice = Number(prod.sellingPrice) || 0;
+                  const margin = sellingPrice - purchasePrice;
+                  const marginPct = sellingPrice > 0 ? (margin / sellingPrice) * 100 : 0;
                   return (
                     <tr key={prod.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
                       {/* Product Name & Image */}
@@ -391,13 +483,13 @@ export const ProductsPage: React.FC = () => {
 
                       {/* Cost */}
                       <td className="py-3 px-4 text-right text-slate-500 font-mono">
-                        ${prod.purchasePrice.toFixed(2)}
+                        ${purchasePrice.toFixed(2)}
                       </td>
 
                       {/* Selling & Margin */}
                       <td className="py-3 px-4 text-right">
                         <span className="font-bold text-slate-900 dark:text-slate-100 block">
-                          {formatPrice(prod.sellingPrice)}
+                          {formatPrice(sellingPrice)}
                         </span>
                         <span className="text-[10px] text-emerald-600 font-semibold">
                           +{marginPct.toFixed(0)}% margin
@@ -651,16 +743,48 @@ export const ProductsPage: React.FC = () => {
                   />
                 </div>
 
-                {/* Image URL */}
-                <div className="space-y-1">
-                  <label className="font-bold text-slate-700 dark:text-slate-300">Image URL</label>
-                  <input
-                    type="text"
-                    value={formData.imageUrl}
-                    onChange={e => setFormData({ ...formData, imageUrl: e.target.value })}
-                    placeholder="https://..."
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl"
-                  />
+                {/* Image URL & Upload Picture */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="font-bold text-slate-700 dark:text-slate-300">
+                      {language === 'km' ? 'រូបភាពទំនិញ / Image URL' : 'Product Picture / URL'}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => productFileInputRef.current?.click()}
+                      className="px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-[11px] font-bold flex items-center gap-1 shadow-xs transition-colors"
+                    >
+                      <Upload className="w-3 h-3" />
+                      <span>{language === 'km' ? 'ផ្ទុកឡើងរូបភាព' : 'Upload Picture'}</span>
+                    </button>
+                    <input
+                      ref={productFileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleProductImageUpload}
+                      className="hidden"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-10 h-10 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shrink-0 flex items-center justify-center">
+                      {formData.imageUrl ? (
+                        <img
+                          src={formData.imageUrl}
+                          alt="Product preview"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <ImageIcon className="w-4 h-4 text-slate-400" />
+                      )}
+                    </div>
+                    <input
+                      type="text"
+                      value={formData.imageUrl}
+                      onChange={e => setFormData({ ...formData, imageUrl: e.target.value })}
+                      placeholder="https://... or upload picture"
+                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl"
+                    />
+                  </div>
                 </div>
 
                 {/* Description */}

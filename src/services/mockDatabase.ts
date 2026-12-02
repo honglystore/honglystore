@@ -861,7 +861,13 @@ export const standaloneDB = {
   // Products
   getProducts(params?: { search?: string; category?: string; status?: string; sortBy?: string; sortOrder?: string }) {
     const state = getState();
-    let res = [...state.products];
+    let res = state.products.map(p => ({
+      ...p,
+      purchasePrice: Number(p.purchasePrice) || 0,
+      sellingPrice: Number(p.sellingPrice) || 0,
+      stockQuantity: Number(p.stockQuantity) || 0,
+      minStockAlert: Number(p.minStockAlert) || 5,
+    }));
     if (params?.search) {
       const q = params.search.toLowerCase();
       res = res.filter(
@@ -925,6 +931,10 @@ export const standaloneDB = {
       }
       const qty = Number(merged.stockQuantity) || 0;
       const min = Number(merged.minStockAlert) || 5;
+      merged.purchasePrice = Number(merged.purchasePrice) || 0;
+      merged.sellingPrice = Number(merged.sellingPrice) || 0;
+      merged.stockQuantity = qty;
+      merged.minStockAlert = min;
       merged.status = qty <= 0 ? 'out_of_stock' : qty <= min ? 'low_stock' : 'in_stock';
       state.products[idx] = merged;
       saveState(state);
