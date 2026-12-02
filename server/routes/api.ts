@@ -91,10 +91,24 @@ router.post('/auth/google', (req, res) => {
 router.post('/auth/switch-demo', (req, res) => {
   const { role } = req.body;
   const database = db.getDb();
-  const targetUser = database.users.find(u => u.role === role && u.status === 'active');
+  let targetUser = database.users.find(u => u.role === role && u.status === 'active');
 
   if (!targetUser) {
-    return res.status(404).json({ error: `No active user found with role "${role}".` });
+    const roleExists = database.roles.some(r => r.name === role);
+    if (!roleExists) {
+      return res.status(404).json({ error: `No active user found with role "${role}".` });
+    }
+    targetUser = {
+      id: `usr_demo_${role.toLowerCase().replace(/\s+/g, '_')}`,
+      name: `${role} Demo`,
+      email: `${role.toLowerCase().replace(/\s+/g, '')}@honglystore.com`,
+      role,
+      avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&q=80',
+      status: 'active',
+      createdAt: new Date().toISOString(),
+      lastLoginAt: new Date().toISOString(),
+    };
+    database.users.push(targetUser);
   }
 
   targetUser.lastLoginAt = new Date().toISOString();

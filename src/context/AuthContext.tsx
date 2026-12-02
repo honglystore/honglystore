@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { User, RoleName } from '../types/index.js';
 import { api } from '../services/api.js';
+import { standaloneDB } from '../services/mockDatabase.js';
 
 interface AuthContextType {
   user: User | null;
@@ -28,34 +29,57 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [permissions, setPermissions] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const applyStandaloneFallback = (role: RoleName = 'Super Admin') => {
+    try {
+      const switched = standaloneDB.switchRole(role);
+      const current = standaloneDB.getCurrentUser();
+      localStorage.setItem('nexus_auth_token', switched.token);
+      setToken(switched.token);
+      setUser(current.user || switched.user);
+      setPermissions(current.permissions || []);
+    } catch (fallbackErr) {
+      console.error('Standalone fallback failed:', fallbackErr);
+    }
+  };
+
   // Initialize or restore session
   useEffect(() => {
     async function initAuth() {
       try {
         if (token) {
           const res = await api.getMe();
-          setUser(res.user);
-          setPermissions(res.permissions);
-        } else {
-          // Auto sign-in as default Super Admin for instant interactive experience
-          const res = await api.switchDemoRole('Super Admin');
+          if (res?.user && res.user.role) {
+            setUser(res.user);
+            setPermissions(Array.isArray(res.permissions) ? res.permissions : []);
+            return;
+          }
+        }
+        // Auto sign-in as default Super Admin for instant interactive experience
+        const res = await api.switchDemoRole('Super Admin');
+        if (res?.token && res?.user?.role) {
           localStorage.setItem('nexus_auth_token', res.token);
           setToken(res.token);
           setUser(res.user);
           const me = await api.getMe();
-          setPermissions(me.permissions);
+          setPermissions(Array.isArray(me?.permissions) ? me.permissions : []);
+        } else {
+          applyStandaloneFallback('Super Admin');
         }
       } catch (err) {
         console.warn('Session verification failed, attempting demo fallback:', err);
         try {
           const res = await api.switchDemoRole('Super Admin');
-          localStorage.setItem('nexus_auth_token', res.token);
-          setToken(res.token);
-          setUser(res.user);
+          if (res?.token && res?.user?.role) {
+            localStorage.setItem('nexus_auth_token', res.token);
+            setToken(res.token);
+            setUser(res.user);
+            const me = await api.getMe();
+            setPermissions(Array.isArray(me?.permissions) ? me.permissions : []);
+          } else {
+            applyStandaloneFallback('Super Admin');
+          }
         } catch {
-          localStorage.removeItem('nexus_auth_token');
-          setToken(null);
-          setUser(null);
+          applyStandaloneFallback('Super Admin');
         }
       } finally {
         setLoading(false);
@@ -93,11 +117,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLoading(true);
     try {
       const res = await api.switchDemoRole(role);
-      localStorage.setItem('nexus_auth_token', res.token);
-      setToken(res.token);
-      setUser(res.user);
-      const me = await api.getMe();
-      setPermissions(me.permissions);
+      if (res?.token && res?.user?.role) {
+        localStorage.setItem('nexus_auth_token', res.token);
+        setToken(res.token);
+        setUser(res.user);
+        const me = await api.getMe();
+        setPermissions(Array.isArray(me?.permissions) ? me.permissions : []);
+      } else {
+        applyStandaloneFallback(role);
+      }
+    } catch {
+      applyStandaloneFallback(role);
     } finally {
       setLoading(false);
     }

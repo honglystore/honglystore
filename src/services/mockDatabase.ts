@@ -642,7 +642,13 @@ function getState(): StandaloneState {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(initialSeed));
       return JSON.parse(JSON.stringify(initialSeed));
     }
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.users) || parsed.users.length === 0 || !Array.isArray(parsed.roles) || parsed.roles.length === 0) {
+      const fresh = JSON.parse(JSON.stringify(initialSeed));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+      return fresh;
+    }
+    return parsed;
   } catch {
     return JSON.parse(JSON.stringify(initialSeed));
   }
@@ -671,21 +677,21 @@ export const standaloneDB = {
   getCurrentUser() {
     const state = getState();
     const token = typeof window !== 'undefined' ? localStorage.getItem('nexus_auth_token') : null;
-    let user = state.users[0];
+    let user = state.users[0] || initialSeed.users[0];
     if (token) {
       try {
         const part = token.split('.')[1] || '';
         if (part) {
           const parsed = JSON.parse(base64ToUtf8(part));
           const found = state.users.find(u => u.id === parsed.id || u.email === parsed.email);
-          if (found) user = found;
+          if (found && found.role) user = found;
         }
       } catch {
         // Fallback to default Super Admin
       }
     }
     const role = state.roles.find(r => r.name === user.role);
-    const permissions = role ? role.permissions : [];
+    const permissions = role ? role.permissions : initialSeed.roles[0].permissions;
     return { user, permissions };
   },
 

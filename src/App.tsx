@@ -22,7 +22,7 @@ import { ShieldAlert } from 'lucide-react';
 const MainLayout: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const { user, hasPermission } = useAuth();
+  const { user, loading: authLoading, hasPermission, switchRole } = useAuth();
 
   // Route permission map
   const permissionMap: Partial<Record<ActiveTab, string>> = {
@@ -40,6 +40,20 @@ const MainLayout: React.FC = () => {
     users: 'users.manage',
     settings: 'settings.manage',
   };
+
+  if (authLoading && !user) {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <div className="w-12 h-12 rounded-2xl bg-purple-600/10 border border-purple-500/30 flex items-center justify-center animate-pulse">
+            <div className="w-6 h-6 border-2 border-purple-600 border-t-transparent rounded-full animate-spin" />
+          </div>
+          <p className="text-sm font-bold text-slate-800 dark:text-slate-100">ហុងលី​ លក់សម្ភារៈ​បុណ្យ</p>
+          <p className="text-xs text-slate-400">Loading workspace...</p>
+        </div>
+      </div>
+    );
+  }
 
   const requiredPerm = permissionMap[activeTab];
   const isAuthorized = !requiredPerm || hasPermission(requiredPerm);
@@ -73,11 +87,18 @@ const MainLayout: React.FC = () => {
                   Access Restricted (RBAC)
                 </h3>
                 <p className="text-xs text-slate-500 mt-1">
-                  Your current active role <span className="font-bold text-purple-600">"{user?.role}"</span> does not have the <code className="bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded font-mono">{requiredPerm}</code> permission.
+                  Your current active role <span className="font-bold text-purple-600">"{user?.role || 'Guest'}"</span> does not have the <code className="bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded font-mono">{requiredPerm}</code> permission.
                 </p>
               </div>
               <button
-                onClick={() => setActiveTab(user?.role === 'Cashier' ? 'pos' : user?.role === 'Inventory Staff' ? 'inventory' : 'dashboard')}
+                onClick={() => {
+                  if (!user?.role) {
+                    switchRole('Super Admin');
+                    setActiveTab('dashboard');
+                  } else {
+                    setActiveTab(user.role === 'Cashier' ? 'pos' : user.role === 'Inventory Staff' ? 'inventory' : 'dashboard');
+                  }
+                }}
                 className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-purple-600/30"
               >
                 Go to Accessible Workspace

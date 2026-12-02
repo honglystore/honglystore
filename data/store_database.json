@@ -10,7 +10,7 @@
       "phone": "+1 (555) 901-2233",
       "status": "active",
       "createdAt": "2026-01-01T00:00:00Z",
-      "lastLoginAt": "2026-10-31T14:53:26.725Z"
+      "lastLoginAt": "2026-12-02T06:47:31.581Z"
     },
     {
       "id": "usr_manager",
@@ -47,6 +47,16 @@
       "status": "active",
       "createdAt": "2026-01-15T00:00:00Z",
       "lastLoginAt": "2026-10-29T09:30:00Z"
+    },
+    {
+      "id": "usr_demo_admin",
+      "name": "Admin Demo",
+      "email": "admin@honglystore.com",
+      "role": "Admin",
+      "avatar": "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&q=80",
+      "status": "active",
+      "createdAt": "2026-12-02T06:47:31.608Z",
+      "lastLoginAt": "2026-12-02T06:47:31.608Z"
     }
   ],
   "roles": [
