@@ -1,22 +1,24 @@
 <!DOCTYPE html>
 <html>
   <head>
-    <meta charset="utf-8">
+    <meta charset="utf-8" />
     <title>ហុងលី​ លក់សម្ភារៈ​បុណ្យ</title>
     <script type="text/javascript">
-      // GitHub Pages SPA redirect
-      // Single Page Apps for GitHub Pages: redirect path back to index.html
-      var pathSegmentsToKeep = 1;
-      var l = window.location;
-      l.replace(
-        l.protocol + '//' + l.hostname + (l.port ? ':' + l.port : '') +
-        l.pathname.split('/').slice(0, 1 + pathSegmentsToKeep).join('/') + '/?/' +
-        l.pathname.slice(1).split('/').slice(pathSegmentsToKeep).join('/').replace(/&/g, '~and~') +
-        (l.search ? '&' + l.search.slice(1).replace(/&/g, '~and~') : '') +
-        l.hash
-      );
+      // Redirect any unknown subpath on GitHub Pages cleanly back to the app entry
+      (function() {
+        var l = window.location;
+        var parts = l.pathname.split('/').filter(Boolean);
+        var targetPath = '/';
+        if (parts.length > 0) {
+          targetPath = '/' + parts[0] + '/';
+          if (parts.indexOf('docs') !== -1) {
+            var docsIdx = parts.indexOf('docs');
+            targetPath = '/' + parts.slice(0, docsIdx + 1).join('/') + '/';
+          }
+        }
+        l.replace(l.protocol + '//' + l.hostname + (l.port ? ':' + l.port : '') + targetPath);
+      })();
     </script>
   </head>
-  <body>
-  </body>
+  <body></body>
 </html>

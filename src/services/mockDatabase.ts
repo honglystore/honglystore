@@ -4,7 +4,34 @@
  * or when the backend server is unreachable.
  */
 
-const STORAGE_KEY = 'hongly_store_offline_db_v1';
+const STORAGE_KEY = 'hongly_store_offline_db_v2';
+
+// UTF-8 safe base64 helpers (prevents DOMException on Khmer Unicode characters)
+function utf8ToBase64(str: string): string {
+  try {
+    const bytes = new TextEncoder().encode(str);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binary);
+  } catch {
+    return btoa(unescape(encodeURIComponent(str)));
+  }
+}
+
+function base64ToUtf8(b64: string): string {
+  try {
+    const binary = atob(b64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return new TextDecoder().decode(bytes);
+  } catch {
+    return decodeURIComponent(escape(atob(b64)));
+  }
+}
 
 export interface StandaloneState {
   users: any[];
@@ -23,6 +50,12 @@ export interface StandaloneState {
   activityLogs: any[];
 }
 
+function daysAgoIso(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  return d.toISOString();
+}
+
 const initialSeed: StandaloneState = {
   users: [
     {
@@ -37,6 +70,17 @@ const initialSeed: StandaloneState = {
       lastLoginAt: new Date().toISOString(),
     },
     {
+      id: 'usr_admin',
+      name: 'Dara Meas (រដ្ឋបាល)',
+      email: 'dara@honglystore.com',
+      role: 'Admin',
+      avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&q=80',
+      phone: '+855 11 222 333',
+      status: 'active',
+      createdAt: '2026-01-03T00:00:00Z',
+      lastLoginAt: daysAgoIso(1),
+    },
+    {
       id: 'usr_manager',
       name: 'Sokha Chan (អ្នកគ្រប់គ្រង)',
       email: 'manager@honglystore.com',
@@ -45,7 +89,7 @@ const initialSeed: StandaloneState = {
       phone: '+855 17 555 123',
       status: 'active',
       createdAt: '2026-01-05T00:00:00Z',
-      lastLoginAt: '2026-10-30T18:00:00Z',
+      lastLoginAt: daysAgoIso(1),
     },
     {
       id: 'usr_cashier',
@@ -56,131 +100,90 @@ const initialSeed: StandaloneState = {
       phone: '+855 98 444 321',
       status: 'active',
       createdAt: '2026-01-15T00:00:00Z',
-      lastLoginAt: '2026-10-31T06:00:00Z',
+      lastLoginAt: new Date().toISOString(),
     },
     {
       id: 'usr_inventory',
-      name: 'Dara Kim (បុគ្គលិកស្តុក)',
+      name: 'Vannak Keo (បុគ្គលិកឃ្លាំង)',
       email: 'inventory@honglystore.com',
       role: 'Inventory Staff',
-      avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&q=80',
-      phone: '+855 89 222 777',
+      avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&q=80',
+      phone: '+855 96 777 888',
       status: 'active',
-      createdAt: '2026-01-15T00:00:00Z',
-      lastLoginAt: '2026-10-29T09:30:00Z',
+      createdAt: '2026-01-20T00:00:00Z',
+      lastLoginAt: daysAgoIso(2),
     },
+  ],
+  permissions: [
+    { id: 'perm_1', code: 'dashboard.view', module: 'Dashboard', action: 'View', description: 'View analytics & KPIs' },
+    { id: 'perm_2', code: 'pos.access', module: 'POS', action: 'Access', description: 'Use POS terminal & checkout' },
+    { id: 'perm_3', code: 'products.view', module: 'Products', action: 'View', description: 'View product catalog & categories' },
+    { id: 'perm_4', code: 'products.manage', module: 'Products', action: 'Manage', description: 'Create, edit & delete products' },
+    { id: 'perm_5', code: 'categories.manage', module: 'Categories', action: 'Manage', description: 'Manage product categories' },
+    { id: 'perm_6', code: 'inventory.view', module: 'Inventory', action: 'View', description: 'View inventory & stock history' },
+    { id: 'perm_7', code: 'inventory.adjust', module: 'Inventory', action: 'Adjust', description: 'Adjust stock quantities' },
+    { id: 'perm_8', code: 'orders.view', module: 'Orders', action: 'View', description: 'View orders & print invoices' },
+    { id: 'perm_9', code: 'orders.manage', module: 'Orders', action: 'Manage', description: 'Cancel or update order statuses' },
+    { id: 'perm_10', code: 'customers.manage', module: 'Customers', action: 'Manage', description: 'Manage customers & loyalty' },
+    { id: 'perm_11', code: 'suppliers.manage', module: 'Suppliers', action: 'Manage', description: 'Manage store suppliers' },
+    { id: 'perm_12', code: 'purchases.manage', module: 'Purchases', action: 'Manage', description: 'Create & receive purchase orders' },
+    { id: 'perm_13', code: 'expenses.manage', module: 'Expenses', action: 'Manage', description: 'Record & manage expenses' },
+    { id: 'perm_14', code: 'reports.view', module: 'Reports', action: 'View', description: 'View financial & P&L reports' },
+    { id: 'perm_15', code: 'users.manage', module: 'Users', action: 'Manage', description: 'Manage staff & roles' },
+    { id: 'perm_16', code: 'settings.manage', module: 'Settings', action: 'Manage', description: 'Configure store settings' },
   ],
   roles: [
     {
-      id: 'role_super_admin',
+      id: 'role_superadmin',
       name: 'Super Admin',
-      description: 'Complete unrestricted access to all modules and configurations',
+      description: 'Full unrestricted access across all modules and system settings',
       permissions: [
-        'dashboard.view',
-        'pos.access',
-        'products.view',
-        'products.manage',
-        'categories.manage',
-        'inventory.view',
-        'inventory.adjust',
-        'orders.view',
-        'orders.manage',
-        'customers.manage',
-        'suppliers.manage',
-        'purchases.manage',
-        'expenses.manage',
-        'reports.view',
-        'users.manage',
-        'settings.manage',
+        'dashboard.view', 'pos.access', 'products.view', 'products.manage',
+        'categories.manage', 'inventory.view', 'inventory.adjust',
+        'orders.view', 'orders.manage', 'customers.manage', 'suppliers.manage',
+        'purchases.manage', 'expenses.manage', 'reports.view', 'users.manage', 'settings.manage',
       ],
     },
     {
       id: 'role_admin',
       name: 'Admin',
-      description: 'Full store operations management',
+      description: 'Store administration, staff management, and financial oversight',
       permissions: [
-        'dashboard.view',
-        'pos.access',
-        'products.view',
-        'products.manage',
-        'categories.manage',
-        'inventory.view',
-        'inventory.adjust',
-        'orders.view',
-        'orders.manage',
-        'customers.manage',
-        'suppliers.manage',
-        'purchases.manage',
-        'expenses.manage',
-        'reports.view',
-        'users.manage',
+        'dashboard.view', 'pos.access', 'products.view', 'products.manage',
+        'categories.manage', 'inventory.view', 'inventory.adjust',
+        'orders.view', 'orders.manage', 'customers.manage', 'suppliers.manage',
+        'purchases.manage', 'expenses.manage', 'reports.view', 'users.manage',
       ],
     },
     {
       id: 'role_manager',
       name: 'Manager',
-      description: 'Supervise store floor, inventory, reports, and staff operations',
+      description: 'Daily store operations, inventory intake, and reporting',
       permissions: [
-        'dashboard.view',
-        'pos.access',
-        'products.view',
-        'products.manage',
-        'categories.manage',
-        'inventory.view',
-        'inventory.adjust',
-        'orders.view',
-        'orders.manage',
-        'customers.manage',
-        'suppliers.manage',
-        'purchases.manage',
-        'expenses.manage',
-        'reports.view',
+        'dashboard.view', 'pos.access', 'products.view', 'products.manage',
+        'categories.manage', 'inventory.view', 'inventory.adjust',
+        'orders.view', 'orders.manage', 'customers.manage', 'suppliers.manage',
+        'purchases.manage', 'expenses.manage', 'reports.view',
       ],
     },
     {
       id: 'role_cashier',
       name: 'Cashier',
-      description: 'Front-desk POS checkout, order lookups, and customer loyalty',
-      permissions: ['pos.access', 'products.view', 'orders.view', 'customers.manage'],
+      description: 'POS checkout, receipt printing, and customer lookup',
+      permissions: ['dashboard.view', 'pos.access', 'products.view', 'orders.view', 'customers.manage'],
     },
     {
       id: 'role_inventory',
       name: 'Inventory Staff',
-      description: 'Warehouse stock audits, receiving goods, and catalog updates',
-      permissions: [
-        'products.view',
-        'products.manage',
-        'categories.manage',
-        'inventory.view',
-        'inventory.adjust',
-        'suppliers.manage',
-        'purchases.manage',
-      ],
+      description: 'Stock monitoring, adjustments, and supplier purchase receiving',
+      permissions: ['dashboard.view', 'products.view', 'inventory.view', 'inventory.adjust', 'suppliers.manage', 'purchases.manage'],
     },
-  ],
-  permissions: [
-    { id: 'perm_1', code: 'dashboard.view', module: 'Dashboard', action: 'view', description: 'View dashboard and KPI statistics' },
-    { id: 'perm_2', code: 'pos.access', module: 'POS', action: 'access', description: 'Process sales and print receipts in POS' },
-    { id: 'perm_3', code: 'products.view', module: 'Products', action: 'view', description: 'View product catalog' },
-    { id: 'perm_4', code: 'products.manage', module: 'Products', action: 'manage', description: 'Create, edit, and delete products' },
-    { id: 'perm_5', code: 'categories.manage', module: 'Categories', action: 'manage', description: 'Manage product categories' },
-    { id: 'perm_6', code: 'inventory.view', module: 'Inventory', action: 'view', description: 'View stock levels and valuation' },
-    { id: 'perm_7', code: 'inventory.adjust', module: 'Inventory', action: 'adjust', description: 'Perform stock in, out, and adjustments' },
-    { id: 'perm_8', code: 'orders.view', module: 'Orders', action: 'view', description: 'View customer orders' },
-    { id: 'perm_9', code: 'orders.manage', module: 'Orders', action: 'manage', description: 'Edit, refund, and cancel orders' },
-    { id: 'perm_10', code: 'customers.manage', module: 'Customers', action: 'manage', description: 'Manage CRM customer records' },
-    { id: 'perm_11', code: 'suppliers.manage', module: 'Suppliers', action: 'manage', description: 'Manage supplier information' },
-    { id: 'perm_12', code: 'purchases.manage', module: 'Purchases', action: 'manage', description: 'Create and receive purchase orders' },
-    { id: 'perm_13', code: 'expenses.manage', module: 'Expenses', action: 'manage', description: 'Track store operating expenses' },
-    { id: 'perm_14', code: 'reports.view', module: 'Reports', action: 'view', description: 'Access advanced analytics and financial reports' },
-    { id: 'perm_15', code: 'users.manage', module: 'Users', action: 'manage', description: 'Manage user accounts and roles' },
-    { id: 'perm_16', code: 'settings.manage', module: 'Settings', action: 'manage', description: 'Configure store settings and backups' },
   ],
   categories: [
     {
       id: 'cat_incense_candles',
       name: 'ទៀន និង ធូប (Candles & Incense)',
-      description: 'ធូបក្រអូប ទៀនផ្កាឈូក ទៀនវស្សា ទៀនលឿងប្រណិត',
+      description: 'ទៀនវស្សា ទៀនផ្កាឈូក ទៀនកន្ទ្រង និងធូបក្រអូបគ្រប់ប្រភេទ',
       imageUrl: 'https://images.unsplash.com/photo-1608755728617-aefab37d2edd?w=400&q=80',
       createdAt: '2026-01-10T08:00:00Z',
     },
@@ -237,7 +240,7 @@ const initialSeed: StandaloneState = {
       status: 'in_stock',
       imageUrl: 'https://images.unsplash.com/photo-1608755728617-aefab37d2edd?w=500&q=80',
       createdAt: '2026-01-15T10:00:00Z',
-      updatedAt: '2026-10-25T14:30:00Z',
+      updatedAt: daysAgoIso(2),
     },
     {
       id: 'prod_2',
@@ -249,13 +252,13 @@ const initialSeed: StandaloneState = {
       brand: 'ហុងលី',
       purchasePrice: 2.2,
       sellingPrice: 4.5,
-      stockQuantity: 4, // low stock
+      stockQuantity: 4,
       minStockAlert: 10,
       description: 'ទៀនរាងផ្កាឈូកពណ៌លឿងប្រណិត រលាយយឺត អណ្តាតភ្លើងភ្លឺថ្លា មិនហុយ។',
       status: 'low_stock',
       imageUrl: 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?w=500&q=80',
       createdAt: '2026-01-15T10:00:00Z',
-      updatedAt: '2026-10-28T11:20:00Z',
+      updatedAt: daysAgoIso(1),
     },
     {
       id: 'prod_3',
@@ -273,7 +276,7 @@ const initialSeed: StandaloneState = {
       status: 'in_stock',
       imageUrl: 'https://images.unsplash.com/photo-1544816155-12df9643f363?w=500&q=80',
       createdAt: '2026-01-18T09:15:00Z',
-      updatedAt: '2026-10-20T08:00:00Z',
+      updatedAt: daysAgoIso(3),
     },
     {
       id: 'prod_4',
@@ -291,7 +294,7 @@ const initialSeed: StandaloneState = {
       status: 'in_stock',
       imageUrl: 'https://images.unsplash.com/photo-1584269600464-37b1b58a9fe7?w=500&q=80',
       createdAt: '2026-01-20T14:00:00Z',
-      updatedAt: '2026-10-18T16:45:00Z',
+      updatedAt: daysAgoIso(4),
     },
     {
       id: 'prod_5',
@@ -309,7 +312,7 @@ const initialSeed: StandaloneState = {
       status: 'in_stock',
       imageUrl: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=500&q=80',
       createdAt: '2026-02-01T11:00:00Z',
-      updatedAt: '2026-10-22T09:30:00Z',
+      updatedAt: daysAgoIso(2),
     },
     {
       id: 'prod_6',
@@ -327,35 +330,35 @@ const initialSeed: StandaloneState = {
       status: 'in_stock',
       imageUrl: 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=500&q=80',
       createdAt: '2026-02-05T12:00:00Z',
-      updatedAt: '2026-10-29T10:00:00Z',
+      updatedAt: daysAgoIso(1),
     },
   ],
   stockMovements: [
     {
       id: 'mov_1',
       productId: 'prod_1',
-      productName: 'ធូបក្រអូបពិសេសផ្កាម្លិះ',
+      productName: 'ធូបក្រអូបពិសេសផ្កាម្លិះ (Premium Jasmine Incense)',
       type: 'in',
       quantity: 150,
       previousStock: 0,
       newStock: 150,
       reason: 'ទិញចូលស្តុកដើមគ្រា',
       userId: 'usr_superadmin',
-      userName: 'Hong Ly',
-      date: '2026-10-20T08:00:00Z',
+      userName: 'Hong Ly (ម្ចាស់ហាង)',
+      date: daysAgoIso(5),
     },
     {
       id: 'mov_2',
       productId: 'prod_2',
-      productName: 'ទៀនផ្កាឈូកពណ៌លឿង',
+      productName: 'ទៀនផ្កាឈូកពណ៌លឿង (Lotus Flower Candles)',
       type: 'out',
       quantity: 6,
       previousStock: 10,
       newStock: 4,
       reason: 'លក់ចេញតាម POS',
       userId: 'usr_cashier',
-      userName: 'Bopha Vorn',
-      date: '2026-10-29T14:15:00Z',
+      userName: 'Bopha Vorn (អ្នកគិតលុយ)',
+      date: daysAgoIso(1),
     },
   ],
   customers: [
@@ -365,10 +368,9 @@ const initialSeed: StandaloneState = {
       phone: '012 345 678',
       email: 'kunthea.sok@gmail.com',
       address: 'ខណ្ឌដូនពេញ រាជធានីភ្នំពេញ',
-      totalSpent: 450.0,
+      totalSpending: 450.0,
       loyaltyPoints: 450,
-      tier: 'Gold',
-      notes: 'អតិថិជនប្រចាំ ទិញគ្រឿងបុណ្យធំៗ',
+      membershipLevel: 'Gold',
       createdAt: '2026-02-01T08:00:00Z',
     },
     {
@@ -377,11 +379,21 @@ const initialSeed: StandaloneState = {
       phone: '017 999 888',
       email: 'vibol.mao@gmail.com',
       address: 'ខណ្ឌទួលគោក រាជធានីភ្នំពេញ',
-      totalSpent: 280.0,
+      totalSpending: 280.0,
       loyaltyPoints: 280,
-      tier: 'Silver',
-      notes: 'អាចារ្យវត្តសាមគ្គីរង្សី',
+      membershipLevel: 'Silver',
       createdAt: '2026-02-10T09:30:00Z',
+    },
+    {
+      id: 'cust_3',
+      name: 'អ្នកស្រី ចាន់ ម៉ាលី',
+      phone: '092 112 233',
+      email: 'maly.chan@gmail.com',
+      address: 'ខណ្ឌសែនសុខ រាជធានីភ្នំពេញ',
+      totalSpending: 120.0,
+      loyaltyPoints: 120,
+      membershipLevel: 'Bronze',
+      createdAt: '2026-03-05T10:15:00Z',
     },
   ],
   suppliers: [
@@ -392,7 +404,6 @@ const initialSeed: StandaloneState = {
       phone: '023 888 111',
       email: 'cambodia.candles@supplier.com',
       address: 'ផ្លូវជាតិលេខ២ រាជធានីភ្នំពេញ',
-      categories: ['ទៀន និង ធូប', 'គ្រឿងសក្ការៈបូជា'],
       outstandingBalance: 120.0,
       createdAt: '2026-01-10T08:00:00Z',
     },
@@ -403,7 +414,6 @@ const initialSeed: StandaloneState = {
       phone: '012 777 666',
       email: 'traditional.robes@supplier.com',
       address: 'ស្រុកកោះសូទិន ខេត្តកំពង់ចាម',
-      categories: ['ត្រៃចីវរ និង សង្ឃភណ្ឌ'],
       outstandingBalance: 0,
       createdAt: '2026-01-12T08:00:00Z',
     },
@@ -411,46 +421,52 @@ const initialSeed: StandaloneState = {
   purchases: [
     {
       id: 'po_1',
-      purchaseOrderNumber: 'PO-2026-001',
+      purchaseNumber: 'PO-2026-001',
       supplierId: 'sup_1',
       supplierName: 'សិប្បកម្មទៀនធូបកម្ពុជា',
       items: [
         {
           productId: 'prod_1',
-          productName: 'ធូបក្រអូបពិសេសផ្កាម្លិះ',
+          productName: 'ធូបក្រអូបពិសេសផ្កាម្លិះ (Premium Jasmine Incense)',
+          sku: 'HL-THOOP-JASMINE',
           quantity: 100,
           purchasePrice: 1.5,
-          total: 150.0,
+          totalCost: 150.0,
         },
       ],
       totalCost: 150.0,
       paymentStatus: 'paid',
       status: 'received',
-      receivedDate: '2026-10-25T10:00:00Z',
-      createdAt: '2026-10-20T08:00:00Z',
+      date: daysAgoIso(6),
+      receivedDate: daysAgoIso(5),
     },
   ],
   orders: [
     {
       id: 'ord_1',
-      orderNumber: 'ORD-2026-001',
+      orderNumber: 'HL-INV-001',
       customerId: 'cust_1',
       customerName: 'លោកជំទាវ សុខ គន្ធា',
-      customerPhone: '012 345 678',
       items: [
         {
           productId: 'prod_3',
-          productName: 'ឈុតត្រៃចីវរព្រះសង្ឃថ្នាក់លេខ១',
+          productName: 'ឈុតត្រៃចីវរព្រះសង្ឃថ្នាក់លេខ១ (Monk Trai Chivor Premium)',
+          sku: 'HL-ROBE-CHIVOR-01',
           quantity: 2,
           unitPrice: 38.0,
-          totalPrice: 76.0,
+          subtotal: 76.0,
+          discount: 0,
+          total: 76.0,
         },
         {
           productId: 'prod_1',
-          productName: 'ធូបក្រអូបពិសេសផ្កាម្លិះ',
+          productName: 'ធូបក្រអូបពិសេសផ្កាម្លិះ (Premium Jasmine Incense)',
+          sku: 'HL-THOOP-JASMINE',
           quantity: 4,
           unitPrice: 3.0,
-          totalPrice: 12.0,
+          subtotal: 12.0,
+          discount: 0,
+          total: 12.0,
         },
       ],
       subtotal: 88.0,
@@ -458,33 +474,113 @@ const initialSeed: StandaloneState = {
       tax: 0,
       grandTotal: 88.0,
       paymentMethod: 'cash',
-      paymentStatus: 'paid',
+      paymentStatus: 'completed',
       status: 'completed',
       cashierId: 'usr_cashier',
-      cashierName: 'Bopha Vorn',
-      createdAt: '2026-10-29T14:15:00Z',
+      cashierName: 'Bopha Vorn (អ្នកគិតលុយ)',
+      date: daysAgoIso(0),
+      currency: 'USD',
+      exchangeRate: 4100,
+    },
+    {
+      id: 'ord_2',
+      orderNumber: 'HL-INV-002',
+      customerId: 'cust_2',
+      customerName: 'អាចារ្យ ម៉ៅ វិបុល',
+      items: [
+        {
+          productId: 'prod_5',
+          productName: 'ឈុតទៀនវស្សាគូធំ (Pair of Large Vassa Candles)',
+          sku: 'HL-TIEN-VASSA-BIG',
+          quantity: 1,
+          unitPrice: 48.0,
+          subtotal: 48.0,
+          discount: 0,
+          total: 48.0,
+        },
+        {
+          productId: 'prod_4',
+          productName: 'ផ្តិលទឹកមន្តស្ពាន់បុរាណ (Traditional Silvered Holy Vessel)',
+          sku: 'HL-VESSEL-SILVER-01',
+          quantity: 1,
+          unitPrice: 26.0,
+          subtotal: 26.0,
+          discount: 0,
+          total: 26.0,
+        },
+      ],
+      subtotal: 74.0,
+      discount: 0,
+      tax: 0,
+      grandTotal: 74.0,
+      paymentMethod: 'qr',
+      paymentStatus: 'completed',
+      status: 'completed',
+      cashierId: 'usr_cashier',
+      cashierName: 'Bopha Vorn (អ្នកគិតលុយ)',
+      date: daysAgoIso(1),
+      currency: 'USD',
+      exchangeRate: 4100,
+    },
+    {
+      id: 'ord_3',
+      orderNumber: 'HL-INV-003',
+      customerId: 'cust_3',
+      customerName: 'អ្នកស្រី ចាន់ ម៉ាលី',
+      items: [
+        {
+          productId: 'prod_2',
+          productName: 'ទៀនផ្កាឈូកពណ៌លឿង (Lotus Flower Candles)',
+          sku: 'HL-TIEN-LOTUS-YEL',
+          quantity: 4,
+          unitPrice: 4.5,
+          subtotal: 18.0,
+          discount: 0,
+          total: 18.0,
+        },
+        {
+          productId: 'prod_6',
+          productName: 'ស្លាធម៌ និង ម្លូស្លាថ្វាយព្រះ (Traditional Betel Altar Set)',
+          sku: 'HL-SLA-THOR-SET',
+          quantity: 3,
+          unitPrice: 7.0,
+          subtotal: 21.0,
+          discount: 0,
+          total: 21.0,
+        },
+      ],
+      subtotal: 39.0,
+      discount: 0,
+      tax: 0,
+      grandTotal: 39.0,
+      paymentMethod: 'cash',
+      paymentStatus: 'completed',
+      status: 'completed',
+      cashierId: 'usr_superadmin',
+      cashierName: 'Hong Ly (ម្ចាស់ហាង)',
+      date: daysAgoIso(2),
+      currency: 'USD',
+      exchangeRate: 4100,
     },
   ],
   expenses: [
     {
       id: 'exp_1',
-      category: 'ថ្លៃជួលតូប / Rent',
+      category: 'Rent',
       description: 'ថ្លៃជួលតូបហាងលក់សម្ភារៈបុណ្យប្រចាំខែ',
-      amount: 250.0,
+      amount: 55.0,
       paymentMethod: 'cash',
-      date: '2026-10-01T08:00:00Z',
+      date: daysAgoIso(4),
       recordedBy: 'Hong Ly',
-      createdAt: '2026-10-01T08:00:00Z',
     },
     {
       id: 'exp_2',
-      category: 'ថ្លៃភ្លើង / Electricity',
+      category: 'Utilities',
       description: 'វិក្កយបត្រអគ្គិសនីកម្ពុជា EDC',
-      amount: 45.0,
-      paymentMethod: 'qr',
-      date: '2026-10-15T08:00:00Z',
+      amount: 25.0,
+      paymentMethod: 'bank_transfer',
+      date: daysAgoIso(2),
       recordedBy: 'Hong Ly',
-      createdAt: '2026-10-15T08:00:00Z',
     },
   ],
   notifications: [
@@ -494,16 +590,16 @@ const initialSeed: StandaloneState = {
       message: 'ទៀនផ្កាឈូកពណ៌លឿង នៅសល់ត្រឹមតែ ៤ ដើមប៉ុណ្ណោះ។ សូមបញ្ជាទិញបន្ថែម!',
       type: 'low_stock',
       read: false,
-      date: '2026-10-31T07:15:00Z',
+      date: daysAgoIso(0),
       link: '/inventory',
     },
     {
       id: 'notif_2',
       title: 'ការលក់ថ្មីតាម POS',
-      message: 'ការកុម្ម៉ង់ ORD-2026-001 ($88.00) ត្រូវបានទូទាត់ជោគជ័យ។',
+      message: 'ការកុម្ម៉ង់ HL-INV-001 ($88.00) ត្រូវបានទូទាត់ជោគជ័យ។',
       type: 'order',
       read: true,
-      date: '2026-10-29T14:15:00Z',
+      date: daysAgoIso(0),
       link: '/orders',
     },
   ],
@@ -529,9 +625,9 @@ const initialSeed: StandaloneState = {
     {
       id: 'log_1',
       userId: 'usr_superadmin',
-      userName: 'Hong Ly',
-      action: 'ប្រព័ន្ធដំណើរការជោគជ័យ',
-      module: 'System',
+      userName: 'Hong Ly (ម្ចាស់ហាង)',
+      action: 'System Initialized',
+      module: 'Settings',
       details: 'មូលដ្ឋានទិន្នន័យហាងហុងលីបានរៀបចំរួចរាល់។',
       timestamp: new Date().toISOString(),
     },
@@ -544,11 +640,11 @@ function getState(): StandaloneState {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(initialSeed));
-      return initialSeed;
+      return JSON.parse(JSON.stringify(initialSeed));
     }
     return JSON.parse(raw);
   } catch {
-    return initialSeed;
+    return JSON.parse(JSON.stringify(initialSeed));
   }
 }
 
@@ -575,14 +671,17 @@ export const standaloneDB = {
   getCurrentUser() {
     const state = getState();
     const token = typeof window !== 'undefined' ? localStorage.getItem('nexus_auth_token') : null;
-    let user = state.users[0]; // Default Super Admin Hong Ly
+    let user = state.users[0];
     if (token) {
       try {
-        const parsed = JSON.parse(atob(token.split('.')[1] || ''));
-        const found = state.users.find(u => u.id === parsed.id || u.email === parsed.email);
-        if (found) user = found;
+        const part = token.split('.')[1] || '';
+        if (part) {
+          const parsed = JSON.parse(base64ToUtf8(part));
+          const found = state.users.find(u => u.id === parsed.id || u.email === parsed.email);
+          if (found) user = found;
+        }
       } catch {
-        // use default
+        // Fallback to default Super Admin
       }
     }
     const role = state.roles.find(r => r.name === user.role);
@@ -592,14 +691,17 @@ export const standaloneDB = {
 
   switchRole(roleName: string) {
     const state = getState();
-    const user = state.users.find(u => u.role === roleName) || {
-      id: `usr_${Date.now()}`,
-      name: `${roleName} User`,
-      email: `${roleName.toLowerCase().replace(/\s+/g, '')}@honglystore.com`,
-      role: roleName,
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&q=80',
-    };
-    const token = `standalone.${btoa(JSON.stringify(user))}.signature`;
+    const user = state.users.find(u => u.role === roleName && u.status !== 'disabled') ||
+      state.users.find(u => u.role === roleName) || {
+        id: `usr_${Date.now()}`,
+        name: `${roleName} User`,
+        email: `${roleName.toLowerCase().replace(/\s+/g, '')}@honglystore.com`,
+        role: roleName,
+        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&q=80',
+        status: 'active',
+        createdAt: new Date().toISOString(),
+      };
+    const token = `standalone.${utf8ToBase64(JSON.stringify({ id: user.id, email: user.email, role: user.role }))}.signature`;
     if (typeof window !== 'undefined') {
       localStorage.setItem('nexus_auth_token', token);
     }
@@ -612,69 +714,157 @@ export const standaloneDB = {
     const idx = state.users.findIndex(u => u.id === user.id);
     if (idx !== -1) {
       if (data.name) state.users[idx].name = data.name;
-      if (data.phone) state.users[idx].phone = data.phone;
-      if (data.avatar) state.users[idx].avatar = data.avatar;
+      if (data.phone !== undefined) state.users[idx].phone = data.phone;
+      if (data.avatar !== undefined) state.users[idx].avatar = data.avatar;
+      state.activityLogs.unshift({
+        id: `log_${Date.now()}`,
+        userId: user.id,
+        userName: state.users[idx].name,
+        action: 'Profile Updated',
+        module: 'Auth',
+        details: 'User updated profile details / avatar photo.',
+        timestamp: new Date().toISOString(),
+      });
       saveState(state);
       return { success: true, user: state.users[idx] };
     }
     return { success: true, user };
   },
 
-  // Dashboard Stats
+  // Dashboard Stats (matches server /api/dashboard/stats response shape 1:1)
   getDashboardStats() {
     const state = getState();
-    const totalOrders = state.orders.length;
-    const totalSales = state.orders.reduce((acc, o) => acc + (o.grandTotal || 0), 0);
+
+    const completedOrders = state.orders.filter(o => o.status === 'completed');
+    const totalSalesCount = completedOrders.length;
+    const totalRevenue = completedOrders.reduce((sum, o) => sum + (o.grandTotal || 0), 0);
+
     const totalProducts = state.products.length;
+    const totalOrders = state.orders.length;
     const totalCustomers = state.customers.length;
-    const lowStockCount = state.products.filter(p => p.stockQuantity <= p.minStockAlert).length;
+
+    const lowStockItems = state.products.filter(p => p.stockQuantity <= p.minStockAlert);
+    const lowStockCount = lowStockItems.length;
     const pendingOrdersCount = state.orders.filter(o => o.status === 'pending').length;
 
-    // Monthly revenue mock
-    const monthlyRevenue = [
-      { month: 'Jun', revenue: 1420 },
-      { month: 'Jul', revenue: 1890 },
-      { month: 'Aug', revenue: 2390 },
-      { month: 'Sep', revenue: 2780 },
-      { month: 'Oct', revenue: 3490 },
-    ];
+    // Best selling products calculation
+    const productSalesMap: Record<string, { product: any; unitsSold: number; totalRevenue: number }> = {};
+    completedOrders.forEach(order => {
+      (order.items || []).forEach((item: any) => {
+        if (!productSalesMap[item.productId]) {
+          const prod = state.products.find(p => p.id === item.productId);
+          if (prod) {
+            productSalesMap[item.productId] = { product: prod, unitsSold: 0, totalRevenue: 0 };
+          }
+        }
+        if (productSalesMap[item.productId]) {
+          productSalesMap[item.productId].unitsSold += item.quantity || 0;
+          productSalesMap[item.productId].totalRevenue += item.total ?? (item.unitPrice * item.quantity);
+        }
+      });
+    });
 
-    // Daily sales mock
-    const dailySales = [
-      { date: 'Mon', sales: 120 },
-      { date: 'Tue', sales: 240 },
-      { date: 'Wed', sales: 180 },
-      { date: 'Thu', sales: 320 },
-      { date: 'Fri', sales: 490 },
-      { date: 'Sat', sales: 650 },
-      { date: 'Sun', sales: 580 },
-    ];
+    const bestSellingProducts = Object.values(productSalesMap)
+      .sort((a, b) => b.unitsSold - a.unitsSold)
+      .slice(0, 5);
+
+    // Daily Sales for chart (last 7 days)
+    const dailyChart: { date: string; label: string; revenue: number; orders: number }[] = [];
+    const now = new Date();
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(now.getDate() - i);
+      const dateStr = d.toISOString().split('T')[0];
+      const dayLabel = d.toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric' });
+
+      const dayOrders = completedOrders.filter(o => (o.date || o.createdAt || '').startsWith(dateStr));
+      const dayRev = dayOrders.reduce((sum, o) => sum + (o.grandTotal || 0), 0);
+
+      dailyChart.push({
+        date: dateStr,
+        label: dayLabel,
+        revenue: Number(dayRev.toFixed(2)),
+        orders: dayOrders.length,
+      });
+    }
+
+    // Monthly revenue chart (past 6 months)
+    const monthlyChart: { month: string; revenue: number; profit: number }[] = [];
+    for (let m = 5; m >= 0; m--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - m, 1);
+      const monthKey = d.toISOString().slice(0, 7);
+      const monthLabel = d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+
+      const monthOrders = completedOrders.filter(o => (o.date || o.createdAt || '').startsWith(monthKey));
+      const monthRev = monthOrders.reduce((sum, o) => sum + (o.grandTotal || 0), 0);
+
+      let monthCost = 0;
+      monthOrders.forEach(ord => {
+        (ord.items || []).forEach((it: any) => {
+          const prod = state.products.find(p => p.id === it.productId);
+          if (prod) monthCost += prod.purchasePrice * it.quantity;
+        });
+      });
+
+      const monthExpenses = state.expenses
+        .filter(e => (e.date || '').startsWith(monthKey))
+        .reduce((sum, e) => sum + (e.amount || 0), 0);
+
+      const netProfit = monthRev - monthCost - monthExpenses;
+
+      monthlyChart.push({
+        month: monthLabel,
+        revenue: Number(monthRev.toFixed(2)),
+        profit: Number(Math.max(0, netProfit).toFixed(2)),
+      });
+    }
+
+    // Category sales share
+    const categorySalesMap: Record<string, number> = {};
+    completedOrders.forEach(order => {
+      (order.items || []).forEach((item: any) => {
+        const prod = state.products.find(p => p.id === item.productId);
+        const cat = prod?.categoryName || 'Other';
+        categorySalesMap[cat] = (categorySalesMap[cat] || 0) + (item.total ?? (item.unitPrice * item.quantity));
+      });
+    });
+
+    const categoryShare = Object.entries(categorySalesMap).map(([name, value]) => ({
+      name,
+      value: Number(value.toFixed(2)),
+    }));
 
     return {
-      kpis: {
-        totalRevenue: totalSales + 5240,
-        totalOrders: totalOrders + 48,
-        totalProducts,
-        totalCustomers,
-        lowStockCount,
-        pendingOrdersCount,
-      },
-      charts: {
-        monthlyRevenue,
-        dailySales,
-      },
-      topSelling: state.products.slice(0, 4),
-      recentOrders: state.orders.slice(0, 5),
+      totalSalesCount,
+      totalRevenue: Number(totalRevenue.toFixed(2)),
+      totalProducts,
+      totalOrders,
+      totalCustomers,
+      lowStockCount,
+      lowStockItems: lowStockItems.slice(0, 5),
+      pendingOrdersCount,
+      dailyChart,
+      monthlyChart,
+      categoryShare,
+      bestSellingProducts,
+      recentOrders: state.orders.slice(0, 6),
+      recentTransactions: completedOrders.slice(0, 5),
     };
   },
 
   // Products
-  getProducts(params?: { search?: string; category?: string; status?: string }) {
+  getProducts(params?: { search?: string; category?: string; status?: string; sortBy?: string; sortOrder?: string }) {
     const state = getState();
     let res = [...state.products];
     if (params?.search) {
       const q = params.search.toLowerCase();
-      res = res.filter(p => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || p.barcode.includes(q));
+      res = res.filter(
+        p =>
+          p.name.toLowerCase().includes(q) ||
+          p.sku.toLowerCase().includes(q) ||
+          (p.barcode || '').toLowerCase().includes(q) ||
+          (p.brand || '').toLowerCase().includes(q)
+      );
     }
     if (params?.category && params.category !== 'all') {
       res = res.filter(p => p.categoryId === params.category);
@@ -682,18 +872,36 @@ export const standaloneDB = {
     if (params?.status && params.status !== 'all') {
       res = res.filter(p => p.status === params.status);
     }
+    if (params?.sortBy) {
+      const order = params.sortOrder === 'desc' ? -1 : 1;
+      res.sort((a, b) => {
+        const valA = a[params.sortBy!];
+        const valB = b[params.sortBy!];
+        if (typeof valA === 'string') return valA.localeCompare(valB) * order;
+        return ((valA || 0) - (valB || 0)) * order;
+      });
+    }
     return res;
   },
 
   createProduct(data: any) {
     const state = getState();
     const id = `prod_${Date.now()}`;
+    const cat = state.categories.find(c => c.id === data.categoryId);
+    const stockQty = Number(data.stockQuantity) || 0;
+    const minAlert = Number(data.minStockAlert) || 5;
+    const status = stockQty <= 0 ? 'out_of_stock' : stockQty <= minAlert ? 'low_stock' : 'in_stock';
     const newProduct = {
       ...data,
       id,
+      categoryName: cat ? cat.name : data.categoryName || '',
+      purchasePrice: Number(data.purchasePrice) || 0,
+      sellingPrice: Number(data.sellingPrice) || 0,
+      stockQuantity: stockQty,
+      minStockAlert: minAlert,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-      status: (data.stockQuantity || 0) <= (data.minStockAlert || 5) ? 'low_stock' : 'in_stock',
+      status,
     };
     state.products.unshift(newProduct);
     saveState(state);
@@ -704,7 +912,15 @@ export const standaloneDB = {
     const state = getState();
     const idx = state.products.findIndex(p => p.id === id);
     if (idx !== -1) {
-      state.products[idx] = { ...state.products[idx], ...updates, updatedAt: new Date().toISOString() };
+      const merged = { ...state.products[idx], ...updates, updatedAt: new Date().toISOString() };
+      if (updates.categoryId) {
+        const cat = state.categories.find(c => c.id === updates.categoryId);
+        if (cat) merged.categoryName = cat.name;
+      }
+      const qty = Number(merged.stockQuantity) || 0;
+      const min = Number(merged.minStockAlert) || 5;
+      merged.status = qty <= 0 ? 'out_of_stock' : qty <= min ? 'low_stock' : 'in_stock';
+      state.products[idx] = merged;
       saveState(state);
       return state.products[idx];
     }
@@ -720,7 +936,11 @@ export const standaloneDB = {
 
   // Categories
   getCategories() {
-    return getState().categories;
+    const state = getState();
+    return state.categories.map(c => ({
+      ...c,
+      productCount: state.products.filter(p => p.categoryId === c.id).length,
+    }));
   },
 
   createCategory(data: any) {
@@ -728,7 +948,7 @@ export const standaloneDB = {
     const newCat = { ...data, id: `cat_${Date.now()}`, createdAt: new Date().toISOString() };
     state.categories.push(newCat);
     saveState(state);
-    return newCat;
+    return { ...newCat, productCount: 0 };
   },
 
   updateCategory(id: string, updates: any) {
@@ -752,41 +972,106 @@ export const standaloneDB = {
   // POS & Checkout
   checkoutPOS(payload: any) {
     const state = getState();
-    const orderId = `ord_${Date.now()}`;
-    const orderNumber = `ORD-${Date.now().toString().slice(-6)}`;
+    const { user } = this.getCurrentUser();
+    const nowIso = new Date().toISOString();
+    const prefix = state.settings?.invoicePrefix || 'HL-INV-';
+    const orderNumber = `${prefix}${Date.now().toString().slice(-6)}`;
+
+    const itemsWithDetails = (payload.items || []).map((item: any) => {
+      const prod = state.products.find(p => p.id === item.productId);
+      const qty = Number(item.quantity) || 1;
+      const unitPrice = Number(item.unitPrice ?? prod?.sellingPrice ?? 0);
+      const itemDiscount = Number(item.discount) || 0;
+      const sub = unitPrice * qty;
+      return {
+        productId: item.productId,
+        productName: item.productName || prod?.name || 'Item',
+        sku: item.sku || prod?.sku || '',
+        quantity: qty,
+        unitPrice,
+        subtotal: sub,
+        discount: itemDiscount,
+        total: Math.max(0, sub - itemDiscount),
+      };
+    });
+
+    const subtotal = Number(payload.subtotal ?? itemsWithDetails.reduce((s: number, i: any) => s + i.total, 0));
+    const discount = Number(payload.discount) || 0;
+    const taxRate = Number(state.settings?.taxPercentage || 0);
+    const taxable = Math.max(0, subtotal - discount);
+    const tax = Number(payload.tax ?? (taxable * taxRate) / 100);
+    const grandTotal = Number(payload.grandTotal ?? (taxable + tax));
+
+    const cust = payload.customerId ? state.customers.find(c => c.id === payload.customerId) : null;
+
     const newOrder = {
-      id: orderId,
+      id: `ord_${Date.now()}`,
       orderNumber,
-      ...payload,
-      createdAt: new Date().toISOString(),
+      customerId: payload.customerId || undefined,
+      customerName: cust ? cust.name : payload.customerName || 'Walk-in Customer',
+      items: itemsWithDetails,
+      subtotal: Number(subtotal.toFixed(2)),
+      discount: Number(discount.toFixed(2)),
+      tax: Number(tax.toFixed(2)),
+      grandTotal: Number(grandTotal.toFixed(2)),
+      paymentMethod: payload.paymentMethod || 'cash',
+      paymentStatus: 'completed',
       status: 'completed',
+      cashierId: user?.id || 'usr_cashier',
+      cashierName: user?.name || 'Cashier',
+      date: nowIso,
+      notes: payload.notes || '',
+      currency: payload.currency || state.settings?.currency || 'USD',
+      exchangeRate: state.settings?.khrExchangeRate || 4100,
     };
 
     // Deduct stock for sold items
-    if (Array.isArray(payload.items)) {
-      payload.items.forEach((item: any) => {
-        const prod = state.products.find(p => p.id === item.productId);
-        if (prod) {
-          prod.stockQuantity = Math.max(0, prod.stockQuantity - item.quantity);
-          prod.status = prod.stockQuantity <= prod.minStockAlert ? 'low_stock' : 'in_stock';
-          state.stockMovements.unshift({
-            id: `mov_${Date.now()}_${Math.random().toString(36).substring(7)}`,
-            productId: prod.id,
-            productName: prod.name,
-            type: 'out',
-            quantity: item.quantity,
-            previousStock: prod.stockQuantity + item.quantity,
-            newStock: prod.stockQuantity,
-            reason: `POS Sale #${orderNumber}`,
-            userId: payload.cashierId || 'usr_cashier',
-            userName: payload.cashierName || 'Cashier',
-            date: new Date().toISOString(),
-          });
-        }
-      });
+    itemsWithDetails.forEach((item: any) => {
+      const prod = state.products.find(p => p.id === item.productId);
+      if (prod) {
+        const prevStock = prod.stockQuantity;
+        prod.stockQuantity = Math.max(0, prod.stockQuantity - item.quantity);
+        prod.status =
+          prod.stockQuantity <= 0
+            ? 'out_of_stock'
+            : prod.stockQuantity <= prod.minStockAlert
+            ? 'low_stock'
+            : 'in_stock';
+        state.stockMovements.unshift({
+          id: `mov_${Date.now()}_${Math.random().toString(36).substring(7)}`,
+          productId: prod.id,
+          productName: prod.name,
+          type: 'out',
+          quantity: item.quantity,
+          previousStock: prevStock,
+          newStock: prod.stockQuantity,
+          reason: `POS Sale #${orderNumber}`,
+          userId: user?.id || 'usr_cashier',
+          userName: user?.name || 'Cashier',
+          date: nowIso,
+        });
+      }
+    });
+
+    // Update customer loyalty if selected
+    if (cust) {
+      cust.totalSpending = Number(((cust.totalSpending || 0) + grandTotal).toFixed(2));
+      cust.loyaltyPoints = (cust.loyaltyPoints || 0) + Math.floor(grandTotal);
+      if (cust.totalSpending >= 1000) cust.membershipLevel = 'Platinum';
+      else if (cust.totalSpending >= 400) cust.membershipLevel = 'Gold';
+      else if (cust.totalSpending >= 150) cust.membershipLevel = 'Silver';
     }
 
     state.orders.unshift(newOrder);
+    state.activityLogs.unshift({
+      id: `log_${Date.now()}`,
+      userId: user?.id || 'usr_cashier',
+      userName: user?.name || 'Cashier',
+      action: 'POS Sale Completed',
+      module: 'POS',
+      details: `Order ${orderNumber} ($${grandTotal.toFixed(2)}) via ${newOrder.paymentMethod}`,
+      timestamp: nowIso,
+    });
     saveState(state);
     return newOrder;
   },
@@ -800,63 +1085,126 @@ export const standaloneDB = {
     }
     if (params?.search) {
       const q = params.search.toLowerCase();
-      res = res.filter(o => o.orderNumber.toLowerCase().includes(q) || (o.customerName && o.customerName.toLowerCase().includes(q)));
+      res = res.filter(
+        o =>
+          o.orderNumber.toLowerCase().includes(q) ||
+          (o.customerName && o.customerName.toLowerCase().includes(q)) ||
+          (o.cashierName && o.cashierName.toLowerCase().includes(q))
+      );
     }
     return res;
   },
 
-  updateOrderStatus(id: string, status: string) {
+  updateOrderStatus(id: string, status: string, restockItems: boolean = false) {
     const state = getState();
+    const { user } = this.getCurrentUser();
     const ord = state.orders.find(o => o.id === id);
-    if (ord) {
-      ord.status = status;
-      saveState(state);
-      return ord;
+    if (!ord) throw new Error('Order not found');
+
+    if (status === 'cancelled' && ord.status !== 'cancelled' && restockItems && Array.isArray(ord.items)) {
+      ord.items.forEach((item: any) => {
+        const prod = state.products.find(p => p.id === item.productId);
+        if (prod) {
+          const prev = prod.stockQuantity;
+          prod.stockQuantity += item.quantity;
+          prod.status = prod.stockQuantity <= prod.minStockAlert ? 'low_stock' : 'in_stock';
+          state.stockMovements.unshift({
+            id: `mov_${Date.now()}_${Math.random().toString(36).substring(7)}`,
+            productId: prod.id,
+            productName: prod.name,
+            type: 'in',
+            quantity: item.quantity,
+            previousStock: prev,
+            newStock: prod.stockQuantity,
+            reason: `Order Cancelled Restock #${ord.orderNumber}`,
+            userId: user?.id || 'usr_superadmin',
+            userName: user?.name || 'Admin',
+            date: new Date().toISOString(),
+          });
+        }
+      });
+      ord.paymentStatus = 'refunded';
     }
-    throw new Error('Order not found');
+
+    ord.status = status;
+    saveState(state);
+    return ord;
   },
 
   // Inventory
   getInventoryValuation() {
     const state = getState();
-    const totalItems = state.products.reduce((acc, p) => acc + (p.stockQuantity || 0), 0);
-    const totalCostValue = state.products.reduce((acc, p) => acc + (p.stockQuantity || 0) * (p.purchasePrice || 0), 0);
-    const totalRetailValue = state.products.reduce((acc, p) => acc + (p.stockQuantity || 0) * (p.sellingPrice || 0), 0);
-    const potentialProfit = totalRetailValue - totalCostValue;
+    let totalCostValuation = 0;
+    let totalRetailValuation = 0;
+    let totalStockUnits = 0;
+
+    state.products.forEach(p => {
+      const qty = Number(p.stockQuantity) || 0;
+      totalCostValuation += (Number(p.purchasePrice) || 0) * qty;
+      totalRetailValuation += (Number(p.sellingPrice) || 0) * qty;
+      totalStockUnits += qty;
+    });
+
+    const potentialProfit = totalRetailValuation - totalCostValuation;
+    const marginPercentage = totalRetailValuation > 0 ? (potentialProfit / totalRetailValuation) * 100 : 0;
+
     return {
-      totalItems,
-      totalCostValue,
-      totalRetailValue,
-      potentialProfit,
+      totalCostValuation: Number(totalCostValuation.toFixed(2)),
+      totalRetailValuation: Number(totalRetailValuation.toFixed(2)),
+      potentialProfit: Number(potentialProfit.toFixed(2)),
+      marginPercentage: Number(marginPercentage.toFixed(1)),
+      totalStockUnits,
       lowStockCount: state.products.filter(p => p.stockQuantity <= p.minStockAlert).length,
     };
   },
 
-  getStockMovements() {
-    return getState().stockMovements;
+  getStockMovements(params?: { productId?: string; type?: string }) {
+    const state = getState();
+    let res = [...state.stockMovements];
+    if (params?.productId) {
+      res = res.filter(m => m.productId === params.productId);
+    }
+    if (params?.type && params.type !== 'all') {
+      res = res.filter(m => m.type === params.type);
+    }
+    return res.slice(0, 100);
   },
 
   adjustStock(data: { productId: string; type: string; quantity: number; reason: string }) {
     const state = getState();
+    const { user } = this.getCurrentUser();
     const prod = state.products.find(p => p.id === data.productId);
     if (!prod) throw new Error('Product not found');
 
     const prev = prod.stockQuantity;
-    const delta = data.type === 'in' ? data.quantity : -data.quantity;
-    prod.stockQuantity = Math.max(0, prod.stockQuantity + delta);
-    prod.status = prod.stockQuantity <= prod.minStockAlert ? 'low_stock' : 'in_stock';
+    const qty = Number(data.quantity) || 0;
+    if (data.type === 'in') {
+      prod.stockQuantity = prev + qty;
+    } else if (data.type === 'out') {
+      prod.stockQuantity = Math.max(0, prev - qty);
+    } else {
+      // adjustment sets exact physical count
+      prod.stockQuantity = Math.max(0, qty);
+    }
+
+    prod.status =
+      prod.stockQuantity <= 0
+        ? 'out_of_stock'
+        : prod.stockQuantity <= prod.minStockAlert
+        ? 'low_stock'
+        : 'in_stock';
 
     const mov = {
       id: `mov_${Date.now()}`,
       productId: prod.id,
       productName: prod.name,
       type: data.type,
-      quantity: data.quantity,
+      quantity: qty,
       previousStock: prev,
       newStock: prod.stockQuantity,
       reason: data.reason,
-      userId: 'usr_superadmin',
-      userName: 'Hong Ly',
+      userId: user?.id || 'usr_superadmin',
+      userName: user?.name || 'Hong Ly',
       date: new Date().toISOString(),
     };
     state.stockMovements.unshift(mov);
@@ -865,12 +1213,20 @@ export const standaloneDB = {
   },
 
   // Customers
-  getCustomers(params?: { search?: string }) {
+  getCustomers(params?: { search?: string; tier?: string }) {
     const state = getState();
     let res = [...state.customers];
+    if (params?.tier && params.tier !== 'all') {
+      res = res.filter(c => c.membershipLevel === params.tier);
+    }
     if (params?.search) {
       const q = params.search.toLowerCase();
-      res = res.filter(c => c.name.toLowerCase().includes(q) || c.phone.includes(q));
+      res = res.filter(
+        c =>
+          c.name.toLowerCase().includes(q) ||
+          (c.phone || '').includes(q) ||
+          (c.email || '').toLowerCase().includes(q)
+      );
     }
     return res;
   },
@@ -880,9 +1236,9 @@ export const standaloneDB = {
     const newCust = {
       ...data,
       id: `cust_${Date.now()}`,
-      totalSpent: 0,
-      loyaltyPoints: 0,
-      tier: 'Bronze',
+      totalSpending: Number(data.totalSpending) || 0,
+      loyaltyPoints: Number(data.loyaltyPoints) || 0,
+      membershipLevel: data.membershipLevel || 'Bronze',
       createdAt: new Date().toISOString(),
     };
     state.customers.push(newCust);
@@ -915,7 +1271,12 @@ export const standaloneDB = {
 
   createSupplier(data: any) {
     const state = getState();
-    const newSup = { ...data, id: `sup_${Date.now()}`, createdAt: new Date().toISOString() };
+    const newSup = {
+      ...data,
+      id: `sup_${Date.now()}`,
+      outstandingBalance: Number(data.outstandingBalance) || 0,
+      createdAt: new Date().toISOString(),
+    };
     state.suppliers.push(newSup);
     saveState(state);
     return newSup;
@@ -946,12 +1307,31 @@ export const standaloneDB = {
 
   createPurchase(data: any) {
     const state = getState();
+    const supplier = state.suppliers.find(s => s.id === data.supplierId);
+    const items = (data.items || []).map((it: any) => {
+      const prod = state.products.find(p => p.id === it.productId);
+      const qty = Number(it.quantity) || 1;
+      const price = Number(it.purchasePrice ?? prod?.purchasePrice ?? 0);
+      return {
+        productId: it.productId,
+        productName: it.productName || prod?.name || '',
+        sku: it.sku || prod?.sku || '',
+        quantity: qty,
+        purchasePrice: price,
+        totalCost: Number((qty * price).toFixed(2)),
+      };
+    });
+    const totalCost = items.reduce((s: number, i: any) => s + i.totalCost, 0);
     const newPo = {
       ...data,
       id: `po_${Date.now()}`,
-      purchaseOrderNumber: `PO-${Date.now().toString().slice(-6)}`,
-      status: 'pending',
-      createdAt: new Date().toISOString(),
+      purchaseNumber: `PO-${Date.now().toString().slice(-6)}`,
+      supplierName: supplier ? supplier.name : data.supplierName || 'Supplier',
+      items,
+      totalCost: Number(totalCost.toFixed(2)),
+      paymentStatus: data.paymentStatus || 'pending',
+      status: 'ordered',
+      date: new Date().toISOString(),
     };
     state.purchases.unshift(newPo);
     saveState(state);
@@ -960,37 +1340,74 @@ export const standaloneDB = {
 
   receivePurchase(id: string) {
     const state = getState();
+    const { user } = this.getCurrentUser();
+    const po = state.purchases.find(p => p.id === id);
+    if (!po) throw new Error('Purchase order not found');
+
+    po.status = 'received';
+    po.paymentStatus = 'paid';
+    po.receivedDate = new Date().toISOString();
+
+    if (Array.isArray(po.items)) {
+      po.items.forEach((item: any) => {
+        const prod = state.products.find(p => p.id === item.productId);
+        if (prod) {
+          const prev = prod.stockQuantity;
+          prod.stockQuantity += item.quantity;
+          prod.status = prod.stockQuantity <= prod.minStockAlert ? 'low_stock' : 'in_stock';
+          state.stockMovements.unshift({
+            id: `mov_${Date.now()}_${Math.random().toString(36).substring(7)}`,
+            productId: prod.id,
+            productName: prod.name,
+            type: 'in',
+            quantity: item.quantity,
+            previousStock: prev,
+            newStock: prod.stockQuantity,
+            reason: `Purchase Received #${po.purchaseNumber}`,
+            userId: user?.id || 'usr_superadmin',
+            userName: user?.name || 'Admin',
+            date: new Date().toISOString(),
+          });
+        }
+      });
+    }
+    saveState(state);
+    return po;
+  },
+
+  cancelPurchase(id: string) {
+    const state = getState();
     const po = state.purchases.find(p => p.id === id);
     if (po) {
-      po.status = 'received';
-      po.receivedDate = new Date().toISOString();
-      // Increase inventory
-      if (Array.isArray(po.items)) {
-        po.items.forEach((item: any) => {
-          const prod = state.products.find(p => p.id === item.productId);
-          if (prod) {
-            prod.stockQuantity += item.quantity;
-            prod.status = prod.stockQuantity <= prod.minStockAlert ? 'low_stock' : 'in_stock';
-          }
-        });
-      }
+      po.status = 'cancelled';
       saveState(state);
       return po;
     }
-    throw new Error('Purchase order not found');
+    return { success: true };
   },
 
   // Expenses
-  getExpenses() {
-    return getState().expenses;
+  getExpenses(params?: { category?: string; month?: string }) {
+    const state = getState();
+    let res = [...state.expenses];
+    if (params?.category && params.category !== 'all') {
+      res = res.filter(e => e.category === params.category);
+    }
+    if (params?.month) {
+      res = res.filter(e => (e.date || '').startsWith(params.month!));
+    }
+    return res;
   },
 
   createExpense(data: any) {
     const state = getState();
+    const { user } = this.getCurrentUser();
     const newExp = {
       ...data,
       id: `exp_${Date.now()}`,
-      createdAt: new Date().toISOString(),
+      amount: Number(data.amount) || 0,
+      date: data.date || new Date().toISOString(),
+      recordedBy: data.recordedBy || user?.name || 'Admin',
     };
     state.expenses.unshift(newExp);
     saveState(state);
@@ -1004,22 +1421,76 @@ export const standaloneDB = {
     return { success: true };
   },
 
-  // Reports
+  // Reports (matches server /api/reports response shape 1:1)
   getReports(range: string = 'month') {
     const state = getState();
-    const totalSales = state.orders.reduce((acc, o) => acc + (o.grandTotal || 0), 0);
-    const totalExpenses = state.expenses.reduce((acc, e) => acc + (e.amount || 0), 0);
+    const completedOrders = state.orders.filter(o => o.status === 'completed');
+    const totalRevenue = completedOrders.reduce((sum, o) => sum + (o.grandTotal || 0), 0);
+    const totalDiscounts = completedOrders.reduce((sum, o) => sum + (o.discount || 0), 0);
+    const totalTax = completedOrders.reduce((sum, o) => sum + (o.tax || 0), 0);
+
+    let cogs = 0;
+    completedOrders.forEach(ord => {
+      (ord.items || []).forEach((it: any) => {
+        const prod = state.products.find(p => p.id === it.productId);
+        if (prod) cogs += (prod.purchasePrice || 0) * (it.quantity || 0);
+      });
+    });
+
+    const grossProfit = totalRevenue - cogs;
+    const totalExpenses = state.expenses.reduce((sum, e) => sum + (e.amount || 0), 0);
+    const netProfit = grossProfit - totalExpenses;
+
+    const paymentBreakdown: Record<string, { count: number; total: number }> = {};
+    completedOrders.forEach(o => {
+      if (!paymentBreakdown[o.paymentMethod]) {
+        paymentBreakdown[o.paymentMethod] = { count: 0, total: 0 };
+      }
+      paymentBreakdown[o.paymentMethod].count += 1;
+      paymentBreakdown[o.paymentMethod].total += o.grandTotal || 0;
+    });
+
+    const productPerformance: Record<string, { name: string; sku: string; qty: number; revenue: number; profit: number }> = {};
+    completedOrders.forEach(o => {
+      (o.items || []).forEach((it: any) => {
+        const prod = state.products.find(p => p.id === it.productId);
+        const cost = prod ? (prod.purchasePrice || 0) * (it.quantity || 0) : 0;
+        const itemTotal = it.total ?? (it.unitPrice * it.quantity);
+        if (!productPerformance[it.productId]) {
+          productPerformance[it.productId] = {
+            name: it.productName || prod?.name || 'Item',
+            sku: it.sku || prod?.sku || '',
+            qty: 0,
+            revenue: 0,
+            profit: 0,
+          };
+        }
+        productPerformance[it.productId].qty += it.quantity || 0;
+        productPerformance[it.productId].revenue += itemTotal;
+        productPerformance[it.productId].profit += itemTotal - cost;
+      });
+    });
+
+    const performanceList = Object.values(productPerformance).sort((a, b) => b.revenue - a.revenue);
+
     return {
       range,
-      totalSales: totalSales + 4800,
-      totalExpenses: totalExpenses + 1200,
-      netProfit: totalSales + 4800 - (totalExpenses + 1200),
-      orderCount: state.orders.length + 35,
-      taxCollected: 0,
-      categorySales: state.categories.map(c => ({
-        category: c.name.split(' ')[0],
-        sales: Math.floor(Math.random() * 800) + 300,
-      })),
+      summary: {
+        totalRevenue: Number(totalRevenue.toFixed(2)),
+        cogs: Number(cogs.toFixed(2)),
+        grossProfit: Number(grossProfit.toFixed(2)),
+        totalExpenses: Number(totalExpenses.toFixed(2)),
+        netProfit: Number(netProfit.toFixed(2)),
+        totalDiscounts: Number(totalDiscounts.toFixed(2)),
+        totalTax: Number(totalTax.toFixed(2)),
+        orderCount: completedOrders.length,
+      },
+      paymentBreakdown,
+      productPerformance: performanceList,
+      expensesByCategory: state.expenses.reduce((acc: Record<string, number>, curr: any) => {
+        acc[curr.category] = (acc[curr.category] || 0) + (curr.amount || 0);
+        return acc;
+      }, {}),
     };
   },
 
@@ -1034,6 +1505,7 @@ export const standaloneDB = {
       ...data,
       id: `usr_${Date.now()}`,
       status: 'active',
+      avatar: data.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&q=80',
       createdAt: new Date().toISOString(),
     };
     state.users.push(newUser);
@@ -1052,12 +1524,32 @@ export const standaloneDB = {
     throw new Error('User not found');
   },
 
+  toggleUserStatus(id: string) {
+    const state = getState();
+    const user = state.users.find(u => u.id === id);
+    if (!user) throw new Error('User not found');
+    user.status = user.status === 'active' ? 'disabled' : 'active';
+    saveState(state);
+    return user;
+  },
+
   getRoles() {
     const state = getState();
     return { roles: state.roles, permissions: state.permissions };
   },
 
-  // Settings
+  updateRole(id: string, data: any) {
+    const state = getState();
+    const idx = state.roles.findIndex(r => r.id === id);
+    if (idx !== -1) {
+      state.roles[idx] = { ...state.roles[idx], ...data };
+      saveState(state);
+      return state.roles[idx];
+    }
+    throw new Error('Role not found');
+  },
+
+  // Settings & Backup
   getSettings() {
     return getState().settings;
   },
@@ -1067,6 +1559,17 @@ export const standaloneDB = {
     state.settings = { ...state.settings, ...updates };
     saveState(state);
     return state.settings;
+  },
+
+  exportBackup() {
+    return getState();
+  },
+
+  restoreBackup(backupData: Partial<StandaloneState>) {
+    const current = getState();
+    const merged = { ...current, ...backupData };
+    saveState(merged);
+    return { success: true };
   },
 
   // Notifications
@@ -1092,7 +1595,21 @@ export const standaloneDB = {
   },
 
   // Activity Logs
-  getActivityLogs() {
-    return getState().activityLogs;
+  getActivityLogs(params?: { module?: string; search?: string }) {
+    const state = getState();
+    let res = [...state.activityLogs];
+    if (params?.module && params.module !== 'all') {
+      res = res.filter(l => l.module === params.module);
+    }
+    if (params?.search) {
+      const q = params.search.toLowerCase();
+      res = res.filter(
+        l =>
+          l.action.toLowerCase().includes(q) ||
+          l.userName.toLowerCase().includes(q) ||
+          l.details.toLowerCase().includes(q)
+      );
+    }
+    return res;
   },
 };

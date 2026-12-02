@@ -8,15 +8,23 @@ function getAuthHeader(): Record<string, string> {
 }
 
 async function handleResponse<T>(res: Response): Promise<T> {
+  const contentType = res.headers.get('content-type') || '';
   if (!res.ok) {
     let errorMsg = 'An error occurred';
     try {
-      const data = await res.json();
-      errorMsg = data.error || errorMsg;
+      if (contentType.includes('application/json')) {
+        const data = await res.json();
+        errorMsg = data.error || errorMsg;
+      } else {
+        errorMsg = res.statusText || errorMsg;
+      }
     } catch {
       errorMsg = res.statusText || errorMsg;
     }
     throw new Error(errorMsg);
+  }
+  if (!contentType.includes('application/json')) {
+    throw new Error('Non-JSON response from server');
   }
   return res.json();
 }
@@ -271,7 +279,7 @@ export const api = {
 
   async getStockMovements(params?: { productId?: string; type?: string }) {
     if (standaloneDB.isStaticHost()) {
-      return standaloneDB.getStockMovements();
+      return standaloneDB.getStockMovements(params);
     }
     try {
       const query = new URLSearchParams(params as any).toString();
@@ -280,7 +288,7 @@ export const api = {
       });
       return await handleResponse<any[]>(res);
     } catch {
-      return standaloneDB.getStockMovements();
+      return standaloneDB.getStockMovements(params);
     }
   },
 
@@ -375,7 +383,7 @@ export const api = {
 
   async updateOrderStatus(id: string, status: string, restockItems: boolean = false) {
     if (standaloneDB.isStaticHost()) {
-      return standaloneDB.updateOrderStatus(id, status);
+      return standaloneDB.updateOrderStatus(id, status, restockItems);
     }
     try {
       const res = await fetch(`${API_BASE}/orders/${id}/status`, {
@@ -385,7 +393,7 @@ export const api = {
       });
       return await handleResponse<any>(res);
     } catch {
-      return standaloneDB.updateOrderStatus(id, status);
+      return standaloneDB.updateOrderStatus(id, status, restockItems);
     }
   },
 
@@ -577,6 +585,9 @@ export const api = {
   },
 
   async cancelPurchase(id: string) {
+    if (standaloneDB.isStaticHost()) {
+      return standaloneDB.cancelPurchase(id);
+    }
     try {
       const res = await fetch(`${API_BASE}/purchases/${id}/cancel`, {
         method: 'PUT',
@@ -584,14 +595,14 @@ export const api = {
       });
       return await handleResponse<any>(res);
     } catch {
-      return { success: true };
+      return standaloneDB.cancelPurchase(id);
     }
   },
 
   // Expenses
   async getExpenses(params?: { category?: string; month?: string }) {
     if (standaloneDB.isStaticHost()) {
-      return standaloneDB.getExpenses();
+      return standaloneDB.getExpenses(params);
     }
     try {
       const query = new URLSearchParams(params as any).toString();
@@ -600,7 +611,7 @@ export const api = {
       });
       return await handleResponse<any[]>(res);
     } catch {
-      return standaloneDB.getExpenses();
+      return standaloneDB.getExpenses(params);
     }
   },
 
@@ -698,6 +709,9 @@ export const api = {
   },
 
   async toggleUserStatus(id: string) {
+    if (standaloneDB.isStaticHost()) {
+      return standaloneDB.toggleUserStatus(id);
+    }
     try {
       const res = await fetch(`${API_BASE}/users/${id}/toggle-status`, {
         method: 'PUT',
@@ -705,7 +719,7 @@ export const api = {
       });
       return await handleResponse<any>(res);
     } catch {
-      return { success: true };
+      return standaloneDB.toggleUserStatus(id);
     }
   },
 
@@ -724,6 +738,9 @@ export const api = {
   },
 
   async updateRole(id: string, data: any) {
+    if (standaloneDB.isStaticHost()) {
+      return standaloneDB.updateRole(id, data);
+    }
     try {
       const res = await fetch(`${API_BASE}/roles/${id}`, {
         method: 'PUT',
@@ -732,7 +749,7 @@ export const api = {
       });
       return await handleResponse<any>(res);
     } catch {
-      return { success: true };
+      return standaloneDB.updateRole(id, data);
     }
   },
 
@@ -810,10 +827,40 @@ export const api = {
     }
   },
 
+  async getBackup() {
+    if (standaloneDB.isStaticHost()) {
+      return standaloneDB.exportBackup();
+    }
+    try {
+      const res = await fetch(`${API_BASE}/settings/backup`, {
+        headers: getAuthHeader(),
+      });
+      return await handleResponse<any>(res);
+    } catch {
+      return standaloneDB.exportBackup();
+    }
+  },
+
+  async restoreBackup(data: any) {
+    if (standaloneDB.isStaticHost()) {
+      return standaloneDB.restoreBackup(data);
+    }
+    try {
+      const res = await fetch(`${API_BASE}/settings/restore`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeader() },
+        body: JSON.stringify(data),
+      });
+      return await handleResponse<any>(res);
+    } catch {
+      return standaloneDB.restoreBackup(data);
+    }
+  },
+
   // Activity Logs
   async getActivityLogs(params?: { module?: string; search?: string }) {
     if (standaloneDB.isStaticHost()) {
-      return standaloneDB.getActivityLogs();
+      return standaloneDB.getActivityLogs(params);
     }
     try {
       const query = new URLSearchParams(params as any).toString();
@@ -822,7 +869,7 @@ export const api = {
       });
       return await handleResponse<any[]>(res);
     } catch {
-      return standaloneDB.getActivityLogs();
+      return standaloneDB.getActivityLogs(params);
     }
   },
 };

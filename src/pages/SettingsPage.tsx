@@ -51,10 +51,22 @@ export const SettingsPage: React.FC = () => {
     }
   };
 
-  const handleDownloadBackup = () => {
-    const token = localStorage.getItem('nexus_auth_token');
-    window.open('/api/settings/backup?token=' + token, '_blank');
-    showToast('Database JSON backup download started', 'success');
+  const handleDownloadBackup = async () => {
+    try {
+      const backupData = await api.getBackup();
+      const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `honglystore_backup_${new Date().toISOString().split('T')[0]}.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast('Database JSON backup download started', 'success');
+    } catch (err: any) {
+      showToast(err.message || 'Failed to export backup', 'error');
+    }
   };
 
   const handleRestoreSubmit = async () => {
@@ -66,7 +78,7 @@ export const SettingsPage: React.FC = () => {
     try {
       const parsed = JSON.parse(restoreJson);
       setRestoring(true);
-      await api.updateSettings(parsed.settings || {});
+      await api.restoreBackup(parsed);
       showToast('Store backup restored successfully', 'success');
       setRestoreModalOpen(false);
       setRestoreJson('');
